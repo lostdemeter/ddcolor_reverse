@@ -1,6 +1,6 @@
 # Geometric Colorizer
 
-Real-time webcam colorization using a geometric neural network — proving that image colorization is pure geometry.
+Real-time webcam colorization using a geometric neural network — proving that image recolorization can be accomplished with pure geometry.
 
 ![Live demo: ground truth webcam feed (left) vs geometric recolorization (right) running at 67 FPS on GPU. The grayscale input is recolorized in real-time using only extracted weights and matrix operations — no neural network framework needed at inference.](images/demo_screenshot.png)
 

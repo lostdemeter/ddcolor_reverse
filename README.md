@@ -2,28 +2,32 @@
 
 Real-time webcam colorization using a geometric neural network — proving that image colorization is pure geometry.
 
+![Live demo: ground truth webcam feed (left) vs geometric recolorization (right) running at 67 FPS on GPU. The grayscale input is recolorized in real-time using only extracted weights and matrix operations — no neural network framework needed at inference.](images/demo_screenshot.png)
+
 ## What Is This?
 
 This project captures your USB webcam feed, converts each frame to grayscale, and recolorizes it using a **geometric neural network**. The display shows:
 
 - **Left panel:** Ground truth (what the camera actually sees, in color)
-- **Right panel:** Geometric recolorization (grayscale → color via φ-soft gate network)
+- **Right panel:** Geometric recolorization (grayscale → color using only matrix operations)
 
-The geometric colorizer replaces [DDColor](https://github.com/piddnad/DDColor)'s key components with geometric equivalents, reducing parameters from 55M to ~35M with no quality loss:
+Two modes, toggled live with the **[V]** key:
 
-| Component | DDColor (Original) | Geometric |
-|-----------|-------------------|-----------|
-| Encoder activation | GELU | φ-soft gate: (1/φ)·x·σ(φ·x) |
-| Color decoder | 9-layer transformer (14.8M params) | Single matrix multiply (25.6K params) |
-| UNet decoder | Full rank (12.4M params) | Rank-50% SVD (~7.1M params) |
-| **Total parameters** | **55M** | **~35M** |
-| **Quality (RMSE)** | baseline | statistically identical (Wilcoxon p > 0.05) |
+| | V16 (Exact DDColor) | V20 (Geometric) |
+|---|---|---|
+| **Encoder** | GELU | φ-soft gate: x·σ(φ·x) |
+| **Color decoder** | 9-layer transformer (14.8M) | Single matrix multiply (25.6K) |
+| **UNet decoder** | Full rank (12.4M) | Rank-50% SVD (~7.1M) |
+| **Total params** | **55M** | **~35M** |
+| **vs DDColor** | **correlation 1.000000** | statistically identical (Wilcoxon p > 0.05) |
+
+V16 proves DDColor is *entirely* geometric — every operation is a matrix multiply. V20 then compresses the geometry, cutting 36.5% of parameters with minimal quality loss.
 
 ## Quick Start
 
 ```bash
-git clone https://github.com/<user>/geometric-colorizer.git
-cd geometric-colorizer
+git clone https://github.com/lostdemeter/ddcolor_reverse.git
+cd ddcolor_reverse
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
@@ -37,6 +41,7 @@ First run downloads DDColor weights (~200 MB) from HuggingFace and extracts geom
 | Key | Action |
 |-----|--------|
 | **Q** / **X** / **ESC** | Quit |
+| **V** | Toggle V16 (exact DDColor) / V20 (geometric, faster) |
 | **M** | Toggle display mode (side-by-side / recolorized only) |
 | **S** | Save current frames to `./captures/` |
 
@@ -56,10 +61,10 @@ python colorize.py --width 800 --height 600  # Custom display size
 ### 1. φ-Soft Gate (replaces GELU)
 
 ```
-gate(x) = (1/φ) × x × σ(φ·x)
+gate(x) = x × σ(φ·x)
 ```
 
-where φ = (1+√5)/2 ≈ 1.618 is the golden ratio. This zero-parameter analytic function matches or beats GELU on colorization quality. The golden ratio appears because it is the optimal self-similar scaling factor for information packing.
+where φ = (1+√5)/2 ≈ 1.618 is the golden ratio. The φ scaling controls gate curvature, matching GELU's slope at x=0 (0.5) and second derivative (√(2/π) ≈ φ/2 within 1.4%). Zero extra parameters.
 
 ### 2. Color Matrix (replaces 9-layer transformer)
 
@@ -81,14 +86,16 @@ The UNet decoder weights are compressed to rank 50% via SVD, cutting 12.4M param
 ```
 geometric-colorizer/
 ├── colorize.py              # Main webcam app (entry point)
-├── geometric_colorizer.py   # V20 geometric model (self-contained)
+├── geometric_colorizer.py   # V16/V20 geometric model (self-contained)
 ├── extract_weights.py       # One-time weight extraction from DDColor
 ├── ddcolor_ref/             # Minimal DDColor code (for extraction only)
 │   ├── model.py
 │   └── basicsr/archs/...
+├── v17_color_matrix.npz     # Bundled color matrix (V20 mode)
+├── images/                  # Screenshots for README
+│   └── demo_screenshot.png
 ├── weights/                 # Generated (gitignored)
-│   ├── ddcolor_weights_static.npz
-│   └── v17_color_matrix.npz
+│   └── ddcolor_weights_static.npz
 ├── captures/                # Saved frames (gitignored)
 ├── requirements.txt
 ├── LICENSE                  # GPL-3.0
